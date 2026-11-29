@@ -43,12 +43,13 @@ private final class PrivacyAndSecurityControllerArguments {
     let setupAccountAutoremove: () -> Void
     let setupMessageAutoremove: () -> Void
     let openDataSettings: () -> Void
+    let openAyuGramSettings: () -> Void
     let openBrowserSelection: () -> Void
     let openEmailSettings: (String?) -> Void
     let openMessagePrivacy: () -> Void
     let openGiftsPrivacy: () -> Void
     
-    init(account: Account, openBlockedUsers: @escaping () -> Void, openLastSeenPrivacy: @escaping () -> Void, openGroupsPrivacy: @escaping () -> Void, openVoiceCallPrivacy: @escaping () -> Void, openProfilePhotoPrivacy: @escaping () -> Void, openForwardPrivacy: @escaping () -> Void, openPhoneNumberPrivacy: @escaping () -> Void, openVoiceMessagePrivacy: @escaping () -> Void, openBioPrivacy: @escaping () -> Void, openBirthdayPrivacy: @escaping () -> Void, openSavedMusicPrivacy: @escaping () -> Void, openPasscode: @escaping () -> Void, openTwoStepVerification: @escaping (TwoStepVerificationAccessConfiguration?) -> Void, openPasskeys: @escaping () -> Void, openActiveSessions: @escaping () -> Void, toggleArchiveAndMuteNonContacts: @escaping (Bool) -> Void, setupAccountAutoremove: @escaping () -> Void, setupMessageAutoremove: @escaping () -> Void, openDataSettings: @escaping () -> Void, openBrowserSelection: @escaping () -> Void, openEmailSettings: @escaping (String?) -> Void, openMessagePrivacy: @escaping () -> Void, openGiftsPrivacy: @escaping () -> Void) {
+    init(account: Account, openBlockedUsers: @escaping () -> Void, openLastSeenPrivacy: @escaping () -> Void, openGroupsPrivacy: @escaping () -> Void, openVoiceCallPrivacy: @escaping () -> Void, openProfilePhotoPrivacy: @escaping () -> Void, openForwardPrivacy: @escaping () -> Void, openPhoneNumberPrivacy: @escaping () -> Void, openVoiceMessagePrivacy: @escaping () -> Void, openBioPrivacy: @escaping () -> Void, openBirthdayPrivacy: @escaping () -> Void, openSavedMusicPrivacy: @escaping () -> Void, openPasscode: @escaping () -> Void, openTwoStepVerification: @escaping (TwoStepVerificationAccessConfiguration?) -> Void, openPasskeys: @escaping () -> Void, openActiveSessions: @escaping () -> Void, toggleArchiveAndMuteNonContacts: @escaping (Bool) -> Void, setupAccountAutoremove: @escaping () -> Void, setupMessageAutoremove: @escaping () -> Void, openDataSettings: @escaping () -> Void, openAyuGramSettings: @escaping () -> Void, openBrowserSelection: @escaping () -> Void, openEmailSettings: @escaping (String?) -> Void, openMessagePrivacy: @escaping () -> Void, openGiftsPrivacy: @escaping () -> Void) {
         self.account = account
         self.openBlockedUsers = openBlockedUsers
         self.openLastSeenPrivacy = openLastSeenPrivacy
@@ -69,6 +70,7 @@ private final class PrivacyAndSecurityControllerArguments {
         self.setupAccountAutoremove = setupAccountAutoremove
         self.setupMessageAutoremove = setupMessageAutoremove
         self.openDataSettings = openDataSettings
+        self.openAyuGramSettings = openAyuGramSettings
         self.openBrowserSelection = openBrowserSelection
         self.openEmailSettings = openEmailSettings
         self.openMessagePrivacy = openMessagePrivacy
@@ -134,6 +136,7 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
     case messageAutoremoveInfo(PresentationTheme, String)
     case dataSettings(PresentationTheme, String)
     case dataSettingsInfo(PresentationTheme, String)
+    case ayuGramSettings(PresentationTheme, String)
     case openLinksIn(PresentationTheme, String, String)
     
     var section: ItemListSectionId {
@@ -150,7 +153,7 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
             return PrivacyAndSecuritySection.account.rawValue
         case .dataSettings, .dataSettingsInfo:
             return PrivacyAndSecuritySection.dataSettings.rawValue
-        case .openLinksIn:
+        case .openLinksIn, .ayuGramSettings:
             return PrivacyAndSecuritySection.linkHandling.rawValue
         }
     }
@@ -223,6 +226,8 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 return 32
             case .openLinksIn:
                 return 33
+            case .ayuGramSettings:
+                return 34
         }
     }
     
@@ -420,6 +425,12 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 } else {
                     return false
                 }
+            case let .ayuGramSettings(lhsTheme, lhsText):
+                if case let .ayuGramSettings(rhsTheme, rhsText) = rhs, lhsTheme === rhsTheme, lhsText == rhsText {
+                    return true
+                } else {
+                    return false
+                }
             case let .openLinksIn(lhsTheme, lhsText, lhsValue):
                 if case let .openLinksIn(rhsTheme, rhsText, rhsValue) = rhs, lhsTheme === rhsTheme, lhsText == rhsText, lhsValue == rhsValue {
                     return true
@@ -545,6 +556,10 @@ private enum PrivacyAndSecurityEntry: ItemListNodeEntry {
                 })
             case let .dataSettingsInfo(_, text):
                 return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+            case let .ayuGramSettings(_, text):
+                return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: "", sectionId: self.section, style: .blocks, action: {
+                    arguments.openAyuGramSettings()
+                })
             case let .openLinksIn(_, text, value):
                 return ItemListDisclosureItem(presentationData: presentationData, systemStyle: .glass, title: text, label: value, sectionId: self.section, style: .blocks, action: {
                     arguments.openBrowserSelection()
@@ -823,6 +838,7 @@ private func privacyAndSecurityControllerEntries(
     entries.append(.dataSettingsInfo(presentationData.theme, presentationData.strings.PrivacySettings_DataSettingsHelp))
     
     entries.append(.openLinksIn(presentationData.theme, presentationData.strings.ChatSettings_OpenLinksIn, defaultWebBrowser))
+    entries.append(.ayuGramSettings(presentationData.theme, "AyuGram"))
 
     return entries
 }
@@ -1458,6 +1474,10 @@ public func privacyAndSecurityController(
         }))
     }, openDataSettings: {
         pushControllerImpl?(dataPrivacyController(context: context), true)
+    }, openAyuGramSettings: {
+        pushControllerImpl?(ayuGramSettingsController(context: context, openHistory: {
+            pushControllerImpl?(ayuGramMessageHistoryController(context: context), true)
+        }), true)
     }, openBrowserSelection: {
         let controller = webBrowserSettingsController(context: context)
         pushControllerImpl?(controller, true)
@@ -1734,3 +1754,9 @@ public func privacyAndSecurityController(
     
     return controller
 }
+
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]
+
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]
+
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]

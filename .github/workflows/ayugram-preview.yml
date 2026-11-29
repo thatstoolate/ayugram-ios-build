@@ -1,0 +1,113 @@
+name: AyuGram iOS Preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ayugram
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-preview:
+    name: Build and screenshot AyuGram
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          lfs: true
+
+      - name: Select Xcode and prepare simulator runtime
+        run: |
+          sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list runtimes
+
+      - name: Prepare preview-only configuration
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          source = json.loads(Path("build-system/appstore-configuration.json").read_text())
+          source.update({
+              "api_id": "0",
+              "api_hash": "",
+              "is_internal_build": "true",
+              "is_appstore_build": "false",
+              "appstore_id": "0",
+              "app_specific_url_scheme": "ayugram",
+              "premium_iap_product_id": "",
+              "enable_siri": False,
+              "enable_icloud": False
+          })
+          Path("build-system/preview-configuration.json").write_text(
+              json.dumps(source, indent=2) + "\n"
+          )
+          PY
+
+      - name: Build simulator app
+        run: |
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER:-1}"
+          python3 -u build-system/Make/Make.py \
+            --bazelUserRoot=/private/var/tmp/_bazel_ayugram_preview \
+            build \
+            --buildNumber="$BUILD_NUMBER" \
+            --configurationPath=build-system/preview-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=debug_sim_arm64
+
+      - name: Boot iPhone Simulator and capture preview
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+
+          APP_PATH="$(find bazel-bin/Telegram -maxdepth 4 -type d -name '*.app' -print -quit)"
+          if [ -z "$APP_PATH" ]; then
+            echo "Could not locate the simulator .app bundle in bazel-bin/Telegram"
+            find bazel-bin/Telegram -maxdepth 4 -print | head -200
+            exit 1
+          fi
+          echo "Using app: $APP_PATH"
+
+          DEVICE_LINE="$(xcrun simctl list devices available | grep -F 'iPhone 17 Pro (' | head -n 1)"
+          DEVICE_ID="$(echo "$DEVICE_LINE" | sed -E 's/.*\(([A-F0-9-]{36})\).*/\1/')"
+          if [ -z "$DEVICE_ID" ] || [ "$DEVICE_ID" = "$DEVICE_LINE" ]; then
+            echo "iPhone 17 Pro simulator not found"
+            xcrun simctl list devices available
+            exit 1
+          fi
+
+          xcrun simctl boot "$DEVICE_ID" || true
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" "$APP_PATH"
+
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Info.plist")
+          echo "Launching $BUNDLE_ID"
+          xcrun simctl launch "$DEVICE_ID" "$BUNDLE_ID"
+          sleep 25
+          xcrun simctl io "$DEVICE_ID" screenshot artifacts/AyuGram-iOS-preview.png
+
+          cat > artifacts/preview-info.txt <<EOF
+          AyuGram iOS simulator preview
+          Simulator device: $DEVICE_LINE
+          App bundle: $BUNDLE_ID
+          Build: $GITHUB_RUN_NUMBER
+          Note: preview build uses placeholder API credentials and is for UI inspection only.
+          EOF
+
+      - name: Upload simulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ayugram-ios-preview
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14

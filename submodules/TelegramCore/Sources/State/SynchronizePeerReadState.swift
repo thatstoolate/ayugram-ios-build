@@ -425,31 +425,42 @@ private func pushPeerReadState(network: Network, postbox: Postbox, stateManager:
 }
 
 func synchronizePeerReadState(network: Network, postbox: Postbox, stateManager: AccountStateManager, peerId: PeerId, push: Bool, validate: Bool) -> Signal<Never, PeerReadStateValidationError> {
-    // A channel the account is not a member of has no read state on the server
-    // (NonMemberChannelReadState.swift): nothing is pushed or validated, and the queued operation
-    // is confirmed so the manager does not pick it up again. This also covers paths that queue one
-    // without going through the interactive read (a support account's send, the chat list's
-    // read toggle, operations persisted by earlier builds).
-    let keepsReadState = postbox.transaction { transaction -> Bool in
-        return peerKeepsReadState(transaction.getPeer(peerId))
-    }
-    |> castError(PeerReadStateValidationError.self)
-
-    return keepsReadState
-    |> mapToSignal { keepsReadState -> Signal<Never, PeerReadStateValidationError> in
-        if !keepsReadState {
+    return postbox.preferencesView(keys: [AyuGramSettings.preferencesKey])
+    |> take(1)
+    |> mapToSignal { preferencesView -> Signal<Never, PeerReadStateValidationError> in
+        let settings = preferencesView.values[AyuGramSettings.preferencesKey]?.get(AyuGramSettings.self) ?? AyuGramSettings.defaultSettings
+        if settings.hideReadReceipts {
+            // Keep the local read state, but do not send it to Telegram or validate it against the server.
             return confirmSynchronized(postbox: postbox, peerId: peerId)
             |> ignoreValues
         }
-        var signal: Signal<Never, PeerReadStateValidationError> = .complete()
-        if push {
-            signal = signal
-            |> then(pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate))
+
+        // A channel the account is not a member of has no read state on the server
+        // (NonMemberChannelReadState.swift): nothing is pushed or validated, and the queued operation
+        // is confirmed so the manager does not pick it up again. This also covers paths that queue one
+        // without going through the interactive read (a support account's send, the chat list's
+        // read toggle, operations persisted by earlier builds).
+        let keepsReadState = postbox.transaction { transaction -> Bool in
+            return peerKeepsReadState(transaction.getPeer(peerId))
         }
-        if validate {
-            signal = signal
-            |> then(validatePeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId))
+        |> castError(PeerReadStateValidationError.self)
+
+        return keepsReadState
+        |> mapToSignal { keepsReadState -> Signal<Never, PeerReadStateValidationError> in
+            if !keepsReadState {
+                return confirmSynchronized(postbox: postbox, peerId: peerId)
+                |> ignoreValues
+            }
+            var signal: Signal<Never, PeerReadStateValidationError> = .complete()
+            if push {
+                signal = signal
+                |> then(pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate))
+            }
+            if validate {
+                signal = signal
+                |> then(validatePeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId))
+            }
+            return signal
         }
-        return signal
     }
 }

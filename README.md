@@ -1,116 +1,57 @@
-# Telegram iOS Source Code Compilation Guide
+# AyuGram for iOS
 
-We welcome all developers to use our API and source code to create applications on our platform.
-There are several things we require from **all developers** for the moment.
+Неофициальный независимый порт AyuGram на iOS. Проект основан непосредственно на открытом исходном коде Telegram for iOS, а не на Flutter и не на стороннем iOS-форке.
 
-# Creating your Telegram Application
+**Проект не связан с Telegram Messenger LLP и не является официальным приложением AyuGram.**
 
-1. [**Obtain your own api_id**](https://core.telegram.org/api/obtaining_api_id) for your application.
-2. Please **do not** use the name Telegram for your app — or make sure your users understand that it is unofficial.
-3. Kindly **do not** use our standard logo (white paper plane in a blue circle) as your app's logo.
-3. Please study our [**security guidelines**](https://core.telegram.org/mtproto/security_guidelines) and take good care of your users' data and privacy.
-4. Please remember to publish **your** code too in order to comply with the licences.
+## Основа
 
-# Quick Compilation Guide
+- Upstream: https://github.com/TelegramMessenger/Telegram-iOS
+- Проверенная базовая версия upstream: app 13.2
+- Требуемые версии инструментов из upstream `versions.json`: Xcode 27.1, Bazel 9.2.0, macOS 27
+- Ветка разработки: `ayugram`
 
-## Get the Code
+## Статус портирования
 
-```
-git clone --recursive -j8 https://github.com/TelegramMessenger/Telegram-iOS.git
-```
+- Добавлена нативная страница настроек AyuGram в «Настройки → Конфиденциальность».
+- Добавлена модель настроек, сохраняемая отдельно для каждого аккаунта.
+- В сетевом слое подключены отдельные переключатели для онлайн-статуса, отметок о прочтении, набора текста и загрузки медиа. Требуется сборка и проверка на iOS-устройстве.
+- Добавлена локальная история текстовых версий изменённых и удалённых сообщений: до 1000 записей на аккаунт. Медиафайлы и вложения не копируются.
+- Фильтры и метки пока являются сохранёнными настройками без подключённого поведения.
 
-## Setup Xcode
+## Следующие функции
 
-Install Xcode (directly from https://developer.apple.com/download/applications or using the App Store).
+1. Проверка Ghost Mode на устройстве и закрытие дополнительных путей отправки статуса в специальных сценариях и типах чатов.
+2. Расширение истории: контекст чата, вложения, поиск и удобная навигация.
+3. Реальные фильтры сообщений и чатов.
+4. Настраиваемые метки изменённых/удалённых сообщений и дополнительные элементы интерфейса.
+5. Оценка возможности синхронизации истории между собственными устройствами без стороннего сервера.
 
-## Adjust Configuration
+История сообщений на первом этапе будет храниться локально на устройстве. Внешний сервер синхронизации не подключается.
 
-1. Generate a random identifier:
-```
-openssl rand -hex 8
-```
-2. Create a new Xcode project. Use `Telegram` as the Product Name. Use `org.{identifier from step 1}` as the Organization Identifier.
-3. Open `Keychain Access` and navigate to `Certificates`. Locate `Apple Development: your@email.address (XXXXXXXXXX)` and double tap the certificate. Under `Details`, locate `Organizational Unit`. This is the Team ID.
-4. Edit `build-system/template_minimal_development_configuration.json`. Use data from the previous steps.
+## Настройка приложения
 
-## Generate an Xcode project
+Для собственного клиента Telegram требует использовать собственные API credentials, отдельный bundle identifier и собственную идентичность приложения. Не используйте чужие API-ключи.
 
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=build-system/template_minimal_development_configuration.json \
-    --xcodeManagedCodesigning
-```
+1. Получите собственные API ID и API Hash через официальный портал Telegram.
+2. Запустите локальный скрипт настройки: `powershell -ExecutionPolicy Bypass -File scripts\Configure-AyuGram.ps1`.
+3. Скрипт запросит API ID, API Hash (ввод скрыт) и Apple Team ID, после чего создаст `build-system/ayugram-dev-configuration.json`.
+4. Этот локальный файл добавлен в `.gitignore`: не публикуйте его, API credentials, сертификаты или provisioning profiles.
 
-# Advanced Compilation Guide
+В `Telegram/Telegram-iOS/Config-Fork.xcconfig` уже задано имя AyuGram, отдельная URL-схема и отдельный bundle ID. API ID намеренно оставлен нулевым до настройки собственных ключей.
 
-## Xcode
+## Сборка
 
-1. Copy and edit `build-system/appstore-configuration.json`.
-2. Copy `build-system/fake-codesigning`. Create and download provisioning profiles, using the `profiles` folder as a reference for the entitlements.
-3. Generate an Xcode project:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=configuration_from_step_1.json \
-    --codesigningInformationPath=directory_from_step_2
-```
+Сборка iOS выполняется на macOS с подходящей версией Xcode. На Windows можно редактировать исходники и управлять Git, но нельзя локально собрать iOS-приложение без macOS/Xcode.
 
-## IPA
+Официальная инструкция Telegram сохранена в `docs/TELEGRAM_UPSTREAM_BUILD_GUIDE.md`. Перед сборкой проверьте `versions.json` и следуйте upstream-инструкции.
 
-1. Repeat the steps from the previous section. Use distribution provisioning profiles.
-2. Run:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    build \
-    --configurationPath=...see previous section... \
-    --codesigningInformationPath=...see previous section... \
-    --buildNumber=100001 \
-    --configuration=release_arm64
-```
+## Лицензия и авторство
 
-# FAQ
+Исходный код Telegram for iOS распространяется по GNU GPL v2 или более поздней версии. Этот форк должен сохранять исходные уведомления об авторских правах и лицензию, а изменения должны публиковаться в соответствии с GPL. См. upstream-репозиторий и его лицензионные уведомления.
 
-## Xcode is stuck at "build-request.json not updated yet"
+AyuGram — отдельный проект; это неофициальная попытка портирования его идей и функций на iOS. Авторы оригинального AyuGram не обязаны поддерживать этот форк.
 
-Occasionally, you might observe the following message in your build log:
-```
-"/Users/xxx/Library/Developer/Xcode/DerivedData/Telegram-xxx/Build/Intermediates.noindex/XCBuildData/xxx.xcbuilddata/build-request.json" not updated yet, waiting...
-```
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]
 
-Should this occur, simply cancel the ongoing build and initiate a new one.
-
-## Telegram_xcodeproj: no such package 
-
-Following a system restart, the auto-generated Xcode project might encounter a build failure accompanied by this error:
-```
-ERROR: Skipping '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj:Telegram_xcodeproj': no such package '@rules_xcodeproj_generated//generator/Telegram/Telegram_xcodeproj': BUILD file not found in directory 'generator/Telegram/Telegram_xcodeproj' of external repository @rules_xcodeproj_generated. Add a BUILD file to a directory to mark it as a package.
-```
-
-If you encounter this issue, re-run the project generation steps in the README.
-
-
-# Tips
-
-## Codesigning is not required for simulator-only builds
-
-Add `--disableProvisioningProfiles`:
-```
-python3 build-system/Make/Make.py \
-    --cacheDir="$HOME/telegram-bazel-cache" \
-    generateProject \
-    --configurationPath=path-to-configuration.json \
-    --codesigningInformationPath=path-to-provisioning-data \
-    --disableProvisioningProfiles
-```
-
-## Versions
-
-Each release is built using a specific Xcode version (see `versions.json`). The helper script checks the versions of the installed software and reports an error if they don't match the ones specified in `versions.json`. It is possible to bypass these checks:
-
-```
-python3 build-system/Make/Make.py --overrideXcodeVersion build ... # Don't check the version of Xcode
-```
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]

@@ -75,9 +75,13 @@ private final class ManagedLocalTypingActivitiesContext {
     }
 }
 
-func managedLocalTypingActivities(activities: Signal<[PeerActivitySpace: [(PeerId, PeerInputActivityRecord)]], NoError>, postbox: Postbox, network: Network, accountPeerId: PeerId) -> Signal<Void, NoError> {
+func managedLocalTypingActivities(activities: Signal<[PeerActivitySpace: [(PeerId, PeerInputActivityRecord)]], NoError>, settings: Signal<AyuGramSettings, NoError>, postbox: Postbox, network: Network, accountPeerId: PeerId) -> Signal<Void, NoError> {
     return Signal { subscriber in
         let context = Atomic(value: ManagedLocalTypingActivitiesContext())
+        let currentSettings = Atomic(value: AyuGramSettings.defaultSettings)
+        let settingsDisposable = settings.start(next: { value in
+            currentSettings.modify { $0 = value }
+        })
         let disposable = activities.start(next: { activities in
             let (start, dispose) = context.with { context in
                 return context.update(activities: activities)
@@ -95,11 +99,12 @@ func managedLocalTypingActivities(activities: Signal<[PeerActivitySpace: [(PeerI
                 default:
                     break
                 }
-                disposable.set(requestActivity(postbox: postbox, network: network, accountPeerId: accountPeerId, peerId: peerId.peerId, threadId: threadId, activity: activity?.activity).start())
+                disposable.set(requestActivity(postbox: postbox, network: network, accountPeerId: accountPeerId, peerId: peerId.peerId, threadId: threadId, activity: activity?.activity, settings: currentSettings.with { $0 }).start())
             }
         })
         return ActionDisposable {
             disposable.dispose()
+            settingsDisposable.dispose()
             
             context.with { context -> Void in
                 context.dispose()
@@ -141,8 +146,20 @@ private func actionFromActivity(_ activity: PeerInputActivity?) -> Api.SendMessa
     }
 }
 
-private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {
+private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?, settings: AyuGramSettings) -> Signal<Void, NoError> {
     return postbox.transaction { transaction -> Signal<Void, NoError> in
+        if let activity {
+            switch activity {
+            case .typingText, .recordingVoice, .playingGame, .recordingInstantVideo, .speakingInGroupCall, .choosingSticker, .interactingWithEmoji(_, _, _), .seeingEmojiInteraction(_):
+                if settings.hideTypingStatus {
+                    return .complete()
+                }
+            case .uploadingFile(_), .uploadingPhoto(_), .uploadingVideo(_), .uploadingInstantVideo(_):
+                if settings.hideUploadStatus {
+                    return .complete()
+                }
+            }
+        }
         if let peer = transaction.getPeer(peerId) {
             if peerId == accountPeerId {
                 return .complete()
@@ -205,3 +222,5 @@ private func requestActivity(postbox: Postbox, network: Network, accountPeerId: 
         }
     } |> switchToLatest
 }
+
+[executed on device: IVAN_DESKTOP (b6f3b670-c911-48e0-9a64-ee0d82ca0c11)]

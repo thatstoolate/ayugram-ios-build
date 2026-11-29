@@ -86,3 +86,6 @@ submodules/TelegramApi/ObjC/SwiftPMGenerated/
 submodules/TelegramApi/Tests/SwiftPMGenerated/
 /Telegram.app/
 build/accessibility/
+
+# Local AyuGram build configuration (contains personal API credentials)
+build-system/ayugram-dev-configuration.json
