@@ -84,13 +84,13 @@ submodules/PremiumUI/Sources/PhoneDemoComponent.swift
 submodules/PremiumUI/Sources/PremiumIntroScreen.swift
 submodules/PremiumUI/Sources/StickersCarouselComponent.swift
 submodules/SelectablePeerNode/Sources/SelectablePeerNode.swift
+submodules/SettingsUI/Sources/AyuGram/AyuGramMessageHistoryController.swift
+submodules/SettingsUI/Sources/AyuGram/AyuGramSettingsController.swift
 submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift
 submodules/SettingsUI/Sources/Data and Storage/StorageUsageExceptionsScreen.swift
 submodules/SettingsUI/Sources/Data and Storage/WebBrowserDomainExceptionItem.swift
 submodules/SettingsUI/Sources/Data and Storage/WebBrowserSettingsController.swift
 submodules/SettingsUI/Sources/DeleteAccountDataController.swift
-submodules/SettingsUI/Sources/AyuGram/AyuGramMessageHistoryController.swift
-submodules/SettingsUI/Sources/AyuGram/AyuGramSettingsController.swift
 submodules/SettingsUI/Sources/Notifications/Exceptions/NotificationExceptionControllerNode.swift
 submodules/SettingsUI/Sources/Notifications/NotificationsAndSoundsController.swift
 submodules/SettingsUI/Sources/NotificationsPeerCategoryController.swift
