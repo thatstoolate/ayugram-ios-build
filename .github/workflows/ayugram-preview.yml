@@ -61,6 +61,7 @@ jobs:
             build \
             --buildNumber="$BUILD_NUMBER" \
             --configurationPath=build-system/preview-configuration.json \
+            --disableProvisioningProfiles \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=debug_sim_arm64
 
